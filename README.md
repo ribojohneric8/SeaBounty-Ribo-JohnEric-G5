@@ -25,7 +25,47 @@ deleting a stall removes its updates (ON DELETE CASCADE).
 Data model (PostgreSQL tables): `users`, `stalls`, `seafood_categories`, `catch_updates`.
 Seafood categories (Crab, Tuna, Squid, ...) are inserted automatically by a migration.
 
-## Setup (Windows Command Prompt)
+## Live deployment
+
+**Deployment link:** https://seabounty.onrender.com
+
+Hosted on **Render** (free web service, deployed from the `main` branch) with a **Supabase PostgreSQL** database.
+The free plan sleeps when unused, so the first page load can take about a minute.
+
+### Test accounts (test passwords only)
+
+| Role | Email | Password |
+|------|-------|----------|
+| Administrator | admin@seabounty.demo | Admin#Demo2026 |
+| Vendor | vendor@seabounty.demo | Vendor#Demo2026 |
+| Buyer | buyer@seabounty.demo | Buyer#Demo2026 |
+
+Sample data: 6 stalls from 3 vendors around Bantayan Island and 15 catch updates.
+They are created by `python manage.py seed_demo`, which the build script runs on every deploy
+(it never overwrites existing accounts or stalls).
+
+### Deployment steps followed
+
+1. **Production settings** (`config/settings.py`): `DEBUG`, `SECRET_KEY`, database settings, `ALLOWED_HOSTS` and
+   `CSRF_TRUSTED_ORIGINS` come from environment variables; HTTPS redirect and secure cookies on Render;
+   WhiteNoise serves compressed static files; the custom 404/500 pages show when `DEBUG=False`.
+2. **Production server**: `gunicorn` added to `requirements.txt`.
+3. **Build script** `build.sh`: installs packages, runs `collectstatic`, applies all migrations to Supabase,
+   and loads the demo data.
+4. **Render**: New → Web Service → this GitHub repository, branch `main`, runtime Python 3, plan Free.
+   * Build command: `bash build.sh`
+   * Start command: `gunicorn config.wsgi:application`
+5. **Environment variables on Render** (never committed):
+   `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS=seabounty.onrender.com`,
+   `CSRF_TRUSTED_ORIGINS=https://seabounty.onrender.com`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
+   `DB_HOST` (Supabase **session pooler** host), `DB_PORT=5432`, `DB_SSLMODE=require`.
+6. **Checked** in a private window: HTTPS, login for each role, posting and searching seafood,
+   and the custom 404 page at `/stalls/99999/`.
+
+Known limitation: uploaded profile photos are stored on the server disk, which Render's free plan resets on
+each deploy or restart, so photos may disappear (moving them to Supabase Storage is future work).
+
+## Local setup (Windows Command Prompt)
 
 ```cmd
 python -m venv venv
