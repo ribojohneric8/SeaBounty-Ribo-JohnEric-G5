@@ -65,6 +65,14 @@ They are created by `python manage.py seed_demo`, which the build script runs on
 Known limitation: uploaded profile photos are stored on the server disk, which Render's free plan resets on
 each deploy or restart, so photos may disappear (moving them to Supabase Storage is future work).
 
+## Documents
+
+| Document | File |
+|----------|------|
+| Final SRS | [docs/SeaBounty-Ribo-JohnEric-G5-SRS.pdf](docs/SeaBounty-Ribo-JohnEric-G5-SRS.pdf) |
+| PD3 Hardening Report | [docs/SeaBounty-Ribo-JohnEric-G5-PD3.pdf](docs/SeaBounty-Ribo-JohnEric-G5-PD3.pdf) |
+| PD2 Completion Report | [docs/SeaBounty-Ribo-JohnEric-G5-PD2.pdf](docs/SeaBounty-Ribo-JohnEric-G5-PD2.pdf) |
+
 ## Local setup (Windows Command Prompt)
 
 ```cmd
