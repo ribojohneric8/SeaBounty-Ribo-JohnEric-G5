@@ -16,7 +16,18 @@ if not SECRET_KEY:
 
         raise ImproperlyConfigured("Set SECRET_KEY in your .env file.")
     SECRET_KEY = "dev-only-insecure-key"
-ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+def env_list(name, default=""):
+    return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
+
+
+ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")  # e.g. https://seabounty.onrender.com
+
+# Render sets RENDER_EXTERNAL_HOSTNAME automatically; trust it so the deployed domain always works.
+RENDER_EXTERNAL_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_EXTERNAL_HOSTNAME}")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -70,6 +81,8 @@ DATABASES = {
         "HOST": os.getenv("DB_HOST", "localhost"),
         "PORT": os.getenv("DB_PORT", "5432"),
         "OPTIONS": {"sslmode": os.getenv("DB_SSLMODE", "prefer")},
+        "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),  # reuse connections in production
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 
@@ -100,7 +113,14 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
-WHITENOISE_USE_FINDERS = True  # no collectstatic needed for local runs
+STATIC_ROOT = BASE_DIR / "staticfiles"  # filled by `python manage.py collectstatic` on the server
+STATIC_ROOT.mkdir(exist_ok=True)
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # Compressed static files served by WhiteNoise (works with or without collectstatic locally)
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+WHITENOISE_USE_FINDERS = True  # also serves files from static/ without collectstatic (local runs)
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -112,9 +132,23 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False  # Django's default; the token is read from the form, not JavaScript
 SESSION_COOKIE_AGE = 60 * 60 * 8  # log out after 8 hours
-if os.getenv("USE_HTTPS", "False").strip().lower() in ("1", "true", "yes"):
+# HTTPS in production (Render terminates SSL at its proxy and forwards X-Forwarded-Proto).
+USE_HTTPS = os.getenv("USE_HTTPS", "True" if RENDER_EXTERNAL_HOSTNAME else "False").strip().lower() in ("1", "true", "yes")
+if USE_HTTPS:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24  # 1 day
+    SECURE_REFERRER_POLICY = "same-origin"
+
+# Errors on the deployed site are printed to the platform's log instead of a debug page.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+}
 
 # Custom page instead of Django's CSRF debug page
 CSRF_FAILURE_VIEW = "config.views.csrf_failure"
